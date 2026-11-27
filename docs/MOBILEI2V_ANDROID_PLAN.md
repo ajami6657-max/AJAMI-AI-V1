@@ -297,3 +297,37 @@ Decision: do not copy this port or use its claimed 720p/17-frame result as evide
 ### Engineering decision for AJAMI-AI
 
 No candidate is currently approved for integration or proven on the Galaxy A53. The only new path worth a controlled prototype is the third-party Neodragon LiteRT CPU conversion, because it publishes actual TFLite video graphs and an image-encoder path without depending on Snapdragon. Before any integration, obtain the complete inference wiring and run a minimal CPU-only test on the A53 at 320x512 / 9 frames. Record peak RSS, model load/unload behavior, wall time, thermals, battery, output frame variation and airplane-mode operation. If memory or thermal behavior is unstable, stop. Preserve the stable main branch and all existing AJAMI-AI features; this report does not claim an APK build or a successful A53 run.
+
+
+## Weekly audit — 2026-11-27
+
+### MiniMax H3 / FastH3: genuine I2V exists, but far outside the A53 budget
+
+Sources: [official MiniMax H3 model card](https://huggingface.co/MiniMaxAI/MiniMax-H3), [Gestura FastH3 LiteRT graphs](https://huggingface.co/ZawShiShawn/Gestura-FastH3-LiteRT), [Gestura MiniMax H3 video VAE graphs](https://huggingface.co/ZawShiShawn/Gestura-MiniMax-H3-VAE-LiteRT), [FastH3 GGUF card](https://huggingface.co/ZawShiShawn/Gestura-FastH3-GGUF).
+
+- The official H3 model supports first-frame-to-video: one optional image plus text; the official architecture encodes text and visual inputs, packs their representations into a multimodal sequence, and the H3 Omni-Transformer predicts video/audio latents. This is genuine generative motion, not a slideshow. Official H3 documentation says 4–15 s, 24 fps, default shorter side 768 px; the initial 2K regeneration module is not open-sourced. H3-Context-IR is hosted and is not part of the open-source release, so a completely offline app must replace that preprocessor locally.
+- Official H3 is a 33B dense transformer with BF16 checkpoints. Its local deployment examples use SGLang/vLLM and four GPUs, not Android.
+- A third-party Gestura/FastH3 port is more mobile-oriented: its model cards report first-frame I2V at 256x256 and 384x384. A 5-second 256x256 output is 124 frames at 24 fps; Gestura reports about 460 seconds on a Samsung Galaxy S26 SM-S9420. This is an app-level report, not a reproducible public source build and not an A53 result.
+- The LiteRT/TFLite FastH3 denoiser package is 11.83 GB and the INT8 video-VAE package is 3.01 GB (14.84 GB combined, before other app assets). The FastH3 GGUF card describes a 20B-parameter Q4_K_M denoiser. The model cards provide converted graphs and graph/weight metadata, but no end-to-end Android pipeline source or runnable code snippets for independently auditing the exact graph wiring. The official H3 architecture consumes both text and visual conditioning; the Gestura conversion's full prompt-to-DiT path still cannot be independently source-audited from those model cards alone.
+- License is the MiniMax H3 Community License, not a permissive unrestricted license. It carries territory, attribution, acceptable-use and commercial-display conditions; read the complete agreement before redistribution.
+- No Exynos 1280 / Mali / Galaxy A53 test, peak-RAM measurement or A53 thermal result is published. The 14.84 GB graph payload alone is a hard storage warning, and the only reported phone benchmark is on the newer S26 class. Decision: reject for AJAMI-AI's A53 target; do not download or integrate.
+
+### MiniMax H3 VAE update — 2026-11-24
+
+[Kijai/MiniMax-H3-experimental](https://huggingface.co/Kijai/MiniMax-H3-experimental/commits/main) received `minimax_h3_mt_video_vae_int8_convrot.safetensors` and a README update on Nov 24. The card describes an INT8-convrot video-VAE variant; the related light-VAE note reports roughly 1.3x faster decoding, while the generic int8-convrot note says up to about 2x and requires ComfyUI 0.36 for maximum benefit. This is a decoder/VAE optimization, not a new I2V transformer, not an Android LiteRT package, and has no Mali/A53 evidence. Track it as desktop pipeline research only.
+
+### Neodragon LiteRT: keep as a low-priority CPU feasibility lead
+
+Sources: [LiteRT conversion card](https://huggingface.co/litert-community/Neo_Dragon), [official Qualcomm Neodragon repository](https://github.com/qualcomm-ai-research/neodragon).
+
+- The conversion card describes a real image-conditioned video path: one 320x512 reference frame is encoded to a 16-channel 40x64 latent; three 1.5B-parameter DiT pyramid stages use two conditioning latents; the causal video decoder emits 9 frames at 320x512. The path is therefore more than camera motion. DT5, CLIP-L/CLIP-G and a context adapter are present as text-conditioning components, but no complete public host pipeline is supplied to inspect all prompt-to-DiT connections.
+- Total published graph payload is about 4.67 GB. The converted path is CPU-only: the card reports the LiteRT GPU delegate fails on rank-5 video latents. Tensor G5 CPU timings are about 1.1/3.9/17.3 seconds for the three DiT stages; these are not A53 measurements. Peak RAM for the complete path is not published.
+- License inherits BSD-3-Clause-Clear and Qualcomm Responsible AI License restrictions. No A53 run exists. Decision: not approved for integration; only reconsider an isolated CPU test if a complete inference implementation becomes available and staged model loading can be demonstrated.
+
+### Rejected Android-looking port: MobileI2VConsole
+
+The direct source audit remains decisive: its C# code maps UTF-8 bytes directly to token IDs rather than using the Qwen tokenizer; its UNet call sends only latent and timestep, not the computed text embeddings; and its own converter comments that text embeddings are unused and pruned from ONNX. It also uses hard-coded two-step values instead of reproducing the official sampler/conditioning path. Do not use its README claims of 720p/17-frame generation as evidence of a valid Android I2V implementation.
+
+### Status and next engineering action
+
+No newly audited option meets all A53 gates: real image conditioning, verified prompt conditioning, downloadable usable weights, a complete ARM64 Android runtime, acceptable memory/storage, and reproducible Exynos 1280 execution. Keep stable AJAMI-AI and all working features unchanged. The next safe step remains a real Vulkan compute smoke test on the A53 (not just checking the advertised Vulkan feature), followed by memory/thermal instrumentation. Do not add any video model or claim an APK build until a complete offline run is independently verified on the target phone.
