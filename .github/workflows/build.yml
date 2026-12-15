@@ -6,7 +6,7 @@ on:
     branches: [ main, 'feature/mobilei2v-offline-engine', 'feature/ajami-os-launcher' ]
 
 concurrency:
-  group: ajami-os-apk-build
+  group: ajami-os-apk-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +25,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build offline image engine for Android ARM64
+        if: github.ref != 'refs/heads/feature/ajami-os-launcher'
         timeout-minutes: 90
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
