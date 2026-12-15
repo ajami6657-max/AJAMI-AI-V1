@@ -1,12 +1,12 @@
-name: Build AJAMI-AI APK
+name: Build AJAMI OS APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, 'feature/mobilei2v-offline-engine' ]
+    branches: [ main, 'feature/mobilei2v-offline-engine', 'feature/ajami-os-launcher' ]
 
 concurrency:
-  group: ajami-ai-apk-build
+  group: ajami-os-apk-build
   cancel-in-progress: true
 
 permissions:
@@ -53,5 +53,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: AJAMI-AI-debug-apk
+          name: AJAMI-OS-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
